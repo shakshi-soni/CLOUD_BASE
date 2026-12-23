@@ -3,3 +3,4 @@ chromadb
 groq
 pydantic
 protobuf==3.20.3
+tokenizers<1

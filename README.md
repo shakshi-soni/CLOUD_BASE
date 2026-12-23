@@ -1,6 +1,6 @@
 # CloudDash AI Support Engine
 
-[![Live Demo](https://img.shields.io/badge/🚀%20Live%20Demo-blue?style=for-the-badge)](https://cloudbase-envp6xbcxfvjnybalsb33h.streamlit.app/)
+[![Live Demo]https://cloudbase-c8kltimy6gampemxudydsm.streamlit.app/
 
 Describe a support problem, get routed to the right agent, and get an answer grounded in a knowledge base.
 

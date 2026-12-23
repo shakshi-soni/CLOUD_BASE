@@ -1,6 +1,4 @@
 # agents/base.py - shared state, knowledge base, guardrails and LLM call
-import os
-os.environ["PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION"] = "python"
 
 import json
 import re
@@ -50,7 +48,7 @@ class ConversationState(BaseModel):
 
 def log_event(event_type: str, trace_id: str, payload: dict):
     print(json.dumps({"timestamp": datetime.now(timezone.utc).isoformat(),
-                      "event_type": event_type, "trace_id": trace_id, **payload}))
+                      "event_type": event_type, "trace_id": trace_id, **payload}), flush=True)
 
 
 @lru_cache(maxsize=1)
@@ -67,14 +65,34 @@ def get_vector_db():
     return collection
 
 
+STOPWORDS = set("a an the is are am do does i my me you your to of on in for and or if it how what much can with after".split())
+LAST_KB_ERROR = None  # shown in the UI when vector search fails
+
+
+def _words(text: str) -> set:
+    return {w.rstrip("s") for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOPWORDS}
+
+
+def keyword_search(query: str, n_results: int = 2) -> List[Dict[str, str]]:
+    """Backup used only when vector search fails."""
+    q = _words(query)
+    scored = sorted(((len(q & _words(a["title"] + " " + a["text"])), a) for a in KB_ARTICLES),
+                    key=lambda x: x[0], reverse=True)
+    return [{"id": a["id"], "title": a["title"], "content": a["text"]}
+            for score, a in scored[:n_results] if score > 0]
+
+
 def query_vector_kb(query: str, n_results: int = 2) -> List[Dict[str, str]]:
+    global LAST_KB_ERROR
     try:
         r = get_vector_db().query(query_texts=[query], n_results=n_results)
+        LAST_KB_ERROR = None
         return [{"id": i, "title": m["title"], "content": d}
                 for i, m, d in zip(r["ids"][0], r["metadatas"][0], r["documents"][0])]
     except Exception as e:
-        log_event("KB_ERROR", "-", {"error": str(e)})
-        return []
+        LAST_KB_ERROR = f"{type(e).__name__}: {e}"
+        log_event("KB_ERROR", "-", {"error": LAST_KB_ERROR})
+        return keyword_search(query, n_results)
 
 
 def check_input_guardrail(text: str) -> bool:
